@@ -88,6 +88,7 @@ function validateDraft(doc) {
   let chapterParas = 0;
   let currentChapter = '开篇';
   const overloadedChapters = [];
+  let consecutiveImages = 0;
 
   blocks.forEach((b, i) => {
     const idx = `#${i + 1}`;
@@ -133,6 +134,10 @@ function validateDraft(doc) {
     if (b.type === 'quote' && txt.includes('【待补配图】')) placeholderCount++;
     if (b.type === 'image') {
       imageCount++;
+      consecutiveImages++;
+      if (consecutiveImages === 3) {
+        warnings.push(`${idx} 连续出现 3 张及以上单图，建议把强关联的两张合并进 gallery 双图画廊或中间穿插正文`);
+      }
       const mKey = String(b.url || b.relPath || '').trim();
       if (b.url && isWatermarked(b.url)) errors.push(`${idx} 图片命中水印图库域名: ${b.url}`);
       if (mKey && coverKey && mKey === coverKey) errors.push(`${idx} 正文配图与封面 Logo 重复，封面必须用纯徽标或留空`);
@@ -140,6 +145,8 @@ function validateDraft(doc) {
         if (seenMedia.has(mKey)) errors.push(`${idx} 正文出现重复图片: ${mKey}`);
         seenMedia.add(mKey);
       }
+    } else {
+      consecutiveImages = 0;
     }
     if (b.type === 'gallery' && Array.isArray(b.images)) {
       imageCount += b.images.length;
@@ -194,7 +201,7 @@ function validateDraft(doc) {
   if (headingCount > 4) warnings.push(`章节标题偏多（${headingCount} 个，建议 0~4 个叙事幕）`);
   if (cardCounts.timeline > 1) warnings.push(`时间轴偏多（${cardCounts.timeline} 个，全篇最多 1 个）`);
   if (cardCounts.aside > 2) warnings.push(`背景注卡片偏多（${cardCounts.aside} 个，建议 <= 2 个）`);
-  if (cardCounts.pull > 2) warnings.push(`看台宣言大引语偏多（${cardCounts.pull} 个，建议 1~2 个）`);
+  if (cardCounts.pull > 2) warnings.push(`看台宣言大引语偏多（${cardCounts.pull} 个，建议 0~2 个）`);
   if (boldCount > 6) warnings.push(`加粗偏密（${boldCount} 处，建议 <= 5 处保持阅读克制）`);
   if (!Array.isArray(doc.sources) || !doc.sources.length) warnings.push('未附带 sources 事实出处 URL 列表');
 
@@ -232,6 +239,10 @@ async function runValidation(doc, checkImages = false) {
     report.stats.failedProbeImages = imgRes.failed.length;
     for (const f of imgRes.failed) {
       report.errors.push(`图片实测失败 ${f.slot} (${f.reason}): ${f.url}`);
+    }
+    const coverProbe = imgRes.results.find((r) => r.ok && r.slot === 'coverUrl(Logo)' && r.width > 0 && r.height > 0);
+    if (coverProbe && coverProbe.width / coverProbe.height > 1.65) {
+      report.warnings.push(`coverUrl 实测为宽幅横图 (${coverProbe.width}x${coverProbe.height})，疑似现场照而非纯徽标 Logo，请换纯徽标或留空`);
     }
   }
   return report;

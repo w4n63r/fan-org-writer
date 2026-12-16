@@ -34,7 +34,7 @@ description: >-
 ### Step 1 · 查重与跨语种事实建档 → 产出 `tmp/<slug>.facts.md`
 1. **先查重**：调用 `list` 接口确认目标组织状态。若已上线（`isVisible: true`），**立即停止并告知用户**（后端默认 `409` 锁死保护已上线成稿）；仅当用户明确要求另存副本时才继续。
 2. **跨语种一手调研**：对照 [references/content-blueprint.md](./references/content-blueprint.md) 的「必写 6 项 + 选写 3 项」，检索英/母语维基、主流外媒深描（The Guardian / VICE / Copa90 / These Football Times 等）或国内权威体育史料。
-3. **落盘事实档案 `tmp/<slug>.facts.md`**：记录至少 5 条带真实 URL 的关键事实、成立背景、看台区、视觉/横幅风格、政治/冲突原貌与近年现状（有标志性口号或助威歌时一并记录原文与翻译，没有则不硬凑）；明确标注不确定信息的限定词（如“约”“据报道”），**严禁把俱乐部史当球迷组织史**。
+3. **落盘事实档案 `tmp/<slug>.facts.md`**：记录至少 5 条带真实 URL 的关键事实、成立背景、看台区、视觉/横幅风格、政治/冲突原貌与近年现状（有标志性口号或助威歌时一并记录原文与翻译，没有则不硬凑）；**凡涉及近 2 年内的最新战绩、换帅、上座或判决，必须同时标注该新闻的发布日期与出处 URL，严禁拿旧赛季推断新赛季**；明确标注不确定信息的限定词（如“约”“据报道”），**严禁把俱乐部史当球迷组织史**。
 
 ### Step 2 · 去模板化立意、标题与杂志排版策划
 阅读 [references/style-guide.md](./references/style-guide.md) 与 [references/magazine-layout.md](./references/magazine-layout.md)，敲定：

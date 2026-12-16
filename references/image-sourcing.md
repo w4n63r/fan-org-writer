@@ -36,7 +36,7 @@
    ```json
    {
      "type": "quote",
-     "text": "【待补配图】2024 年 2 月欧协联对莫尔德，对面看台展开戴墨镜乐高小人「Surprise, motherf***ers!」Tifo（建议搜索词：Legia Warsaw Molde 2024 UEFA Lego tifo Surprise）"
+     "text": "【待补配图】2024 年 2 月欧协联对莫尔德，对面看台展开戴墨镜乐高小人“Surprise, motherf***ers!”Tifo（建议搜索词：Legia Warsaw Molde 2024 UEFA Lego tifo Surprise）"
    }
    ```
 3. 把所有待补配图位汇总到对话回执的「待补配图清单」里。
