@@ -40,11 +40,11 @@ description: >-
 阅读 [references/style-guide.md](./references/style-guide.md) 与 [references/magazine-layout.md](./references/magazine-layout.md)，敲定：
 - **字段规则**：海外组织 `name` 填外文原名（如 `Çarşı`）、`enName` 填简洁中文译名（如 `恰尔希`）；国内组织 `name` 填中文名，`enName` 填英文名或留空。
 - **标题公式**：`articleTitle` 按 `[球队简称][组织名] —— [4～9字完整独立定性]` 拟定，等效宽度 **`<= 24` 汉字**；**严禁从长口号截半句话当副标题**。
-- **杂志视觉编排**：按组织灵魂定 **2～4 个具象叙事幕**（禁“起源/文化/组织运作/争议/结尾”套壳；章节名必须概括下方正文，单章正文不超 10 段防尾章大杂烩），在文首配 1 张 `profile_card` 组织档案卡，按需穿插 1～2 张 `pull` 看台宣言引语、0～1 条 `stat_strip` 硬数字条、0～1 条 `timeline` 极简年表、0～2 张 `aside` 背景注，并列出本文 **5～9 个最具画面感的事件/场景配图清单**，严格遵守**防卡片粘连铁律**。
+- **杂志视觉编排**：按组织灵魂定 **2～4 个具象叙事幕**（禁“起源/文化/组织运作/争议/结尾”套壳；章节名必须概括下方正文，单章正文不超 10 段防尾章大杂烩）。**开篇严禁加“组织档案表/信息卡”，顶栏之下直接进入第一段导语正文**；正文内按需穿插 1～2 张 `pull` 看台宣言引语、0～1 条 `stat_strip` 硬数字条、0～1 条 `timeline` 极简年表、0～2 张 `aside` 背景注，并列出本文 **5～9 个最具画面感的事件/场景配图清单**，严格遵守**防卡片粘连铁律**。
 
 ### Step 3 · 对标范文写初稿 → 产出 `tmp/<slug>.draft.v1.json`
 1. 阅读 [references/golden-examples.md](./references/golden-examples.md)，按平实纪实语感起草 `tmp/<slug>.draft.v1.json`。
-2. 合理运用 10 种杂志渲染块（`profile_card / heading / paragraph / quote / stat_strip / timeline / aside / image / gallery / divider`），把 **75% 以上篇幅留给干净正文与纪实图**，总块数控制在 24～46 块；全文统一中文弯引号 `“”`（禁 `「」`），首次出现的外文核心人名给中文音译与身份。
+2. 合理运用 9 种杂志渲染块（`heading / paragraph / quote / stat_strip / timeline / aside / image / gallery / divider`，**禁止 `profile_card` / `callout`**），把 **75% 以上篇幅留给干净正文与纪实图**，总块数控制在 24～46 块；全文统一中文弯引号 `“”`（禁 `「」`），首次出现的外文核心人名给中文音译与身份。
 
 ### Step 4 · 「毒舌编辑」诊断与受控脱水重写 → 产出 `tmp/<slug>.draft.final.json`
 阅读 [references/anti-ai-checklist.md](./references/anti-ai-checklist.md)，强制切换审稿角色：

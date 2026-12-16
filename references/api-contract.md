@@ -53,9 +53,8 @@
   "articleTitle": "凯尔特人绿旅 —— 看台上的政治",
   "coverUrl": "https://upload.wikimedia.org/...",
   "contentBlocks": [
-    { "type": "profile_card", "kicker": "ARCHIVE PROFILE", "title": "组织档案", "items": [{ "label": "成立年份", "value": "2006 年夏" }] },
+    { "type": "paragraph", "text": "开篇导语段落...", "align": "left", "lead": true },
     { "type": "heading", "level": 2, "index": "01", "kicker": "ORIGIN", "text": "叙事章节标题", "align": "left" },
-    { "type": "paragraph", "text": "正文段落...", "align": "left", "lead": true },
     { "type": "quote", "variant": "pull", "text": "看台口号原文", "translation": "中文译文", "source": "出处" },
     { "type": "stat_strip", "items": [{ "value": "132 dB", "label": "看台噪音" }, { "value": "11 年", "label": "终审无罪" }] },
     { "type": "timeline", "title": "关键年表", "items": [{ "date": "2014.12", "text": "首次开庭" }, { "date": "2024.12", "text": "终审无罪" }] },
@@ -77,7 +76,7 @@
    - 匹配到已有**隐藏草稿** → 原地覆盖更新，返回 `200`（`action: "updated_draft"`）；
    - 匹配到已有**已上线成稿** → 默认返回 **`409 Conflict`**（`action: "conflict_published"`）拒绝覆盖；仅当传 `allowDuplicateDraft: true` 时新建独立草稿副本（`201`）；
    - 未匹配 → 新建隐藏草稿（`201`, `action: "created"`）。
-3. **服务端兜底**：支持全部 10 种杂志块校验与文本规整、自动执行中文空格/标点/175 字长段切分、自动匹配 `teamId`；外链图片下载失败或命中水印黑名单时，自动降级为 `【待补配图】` `quote` 块并在 `data.failedImages` 中返回原因，绝不整篇报错丢稿。
+3. **服务端兜底**：支持 9 种杂志块校验与文本规整（自动剔除多余的 `profile_card`/`callout` 档案卡）、自动执行中文空格/标点/175 字长段切分、自动匹配 `teamId`；外链图片下载失败或命中水印黑名单时，自动降级为 `【待补配图】` `quote` 块并在 `data.failedImages` 中返回原因，绝不整篇报错丢稿。
 
 ---
 

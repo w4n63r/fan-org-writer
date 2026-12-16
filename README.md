@@ -26,7 +26,7 @@ fan-org-writer/
 ├── SKILL.md                        # 主入口与产物驱动 6 步流水线
 ├── references/
 │   ├── content-blueprint.md        # 必写 6 项 + 选写 3 项内容覆盖蓝图（含国内组织指引）
-│   ├── magazine-layout.md          # 10 种「看台志」极简杂志组件与反 PPT 配额铁律
+│   ├── magazine-layout.md          # 9 种「看台志」极简杂志组件与反 PPT 配额铁律
 │   ├── style-guide.md              # 标杆提炼的「看台手记」特稿风格手册
 │   ├── golden-examples.md          # 标杆成稿拆解与反面案例对照
 │   ├── anti-ai-checklist.md        # 毒舌编辑诊断与受控脱水清单（融合 Humanizer-zh / 白描）
