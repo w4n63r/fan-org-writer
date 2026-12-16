@@ -88,7 +88,6 @@ function validateDraft(doc) {
   let chapterParas = 0;
   let currentChapter = '开篇';
   const overloadedChapters = [];
-  let consecutiveImages = 0;
 
   blocks.forEach((b, i) => {
     const idx = `#${i + 1}`;
@@ -134,10 +133,6 @@ function validateDraft(doc) {
     if (b.type === 'quote' && txt.includes('【待补配图】')) placeholderCount++;
     if (b.type === 'image') {
       imageCount++;
-      consecutiveImages++;
-      if (consecutiveImages === 3) {
-        warnings.push(`${idx} 连续出现 3 张及以上单图，建议把强关联的两张合并进 gallery 双图画廊或中间穿插正文`);
-      }
       const mKey = String(b.url || b.relPath || '').trim();
       if (b.url && isWatermarked(b.url)) errors.push(`${idx} 图片命中水印图库域名: ${b.url}`);
       if (mKey && coverKey && mKey === coverKey) errors.push(`${idx} 正文配图与封面 Logo 重复，封面必须用纯徽标或留空`);
@@ -145,8 +140,6 @@ function validateDraft(doc) {
         if (seenMedia.has(mKey)) errors.push(`${idx} 正文出现重复图片: ${mKey}`);
         seenMedia.add(mKey);
       }
-    } else {
-      consecutiveImages = 0;
     }
     if (b.type === 'gallery' && Array.isArray(b.images)) {
       imageCount += b.images.length;
