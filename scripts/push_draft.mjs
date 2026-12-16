@@ -34,6 +34,11 @@ const FUZZY_ATTRIBUTION = [
 ];
 const CONTRAST_TICS = /(?:不是.{1,18}而是|与其说.{1,18}不如说|看似.{1,16}实则)/gu;
 const PREACHY_ENDINGS = /(?:这正是.{1,18}(?:底色|缩影|写照|魅力)|历史的车轮|在绿茵场上继续)/u;
+const JAPANESE_CALQUES = [
+  /球迷有志/u,
+  /赞否两论/u,
+  /(?:无|的|高喊)\s*chant\b/iu,
+];
 
 function measureCjkWidth(text = '') {
   let u = 0;
@@ -107,6 +112,9 @@ function validateDraft(doc) {
     if (b.type === 'timeline') {
       cardCounts.timeline++;
       if (!Array.isArray(b.items) || b.items.length < 2) errors.push(`${idx} timeline 至少需要 2 个时间节点`);
+      if (b.title && /(?:[二三四五六七八九十百]|\d+)十年/u.test(String(b.title))) {
+        warnings.push(`${idx} 时间轴标题「${b.title}」疑似全篇复读年表；仅在替代复杂单一多年事件文字墙时保留，否则建议删除`);
+      }
     }
     if (b.type === 'aside') {
       cardCounts.aside++;
@@ -165,6 +173,10 @@ function validateDraft(doc) {
       }
       const pm = checkStr.match(PREACHY_ENDINGS);
       if (pm) warnings.push(`${idx} 疑似段尾金句点题癖: "${pm[0]}"`);
+      for (const re of JAPANESE_CALQUES) {
+        const jm = checkStr.match(re);
+        if (jm) warnings.push(`${idx} 疑似外语直译/混夹词（请改地道简体中文）: "${jm[0]}"`);
+      }
       contrastTicCount += (checkStr.match(CONTRAST_TICS) || []).length;
       notableCount += (checkStr.match(/值得注意的是/gu) || []).length;
     }
