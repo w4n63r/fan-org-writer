@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import { checkDraftImages } from './image_probe.mjs';
 
 const ALLOWED_TYPES = new Set(['heading', 'paragraph', 'quote', 'image', 'gallery', 'divider']);
 const WATERMARKED_HOSTS = [
@@ -19,8 +20,16 @@ const SOURCE_LEAKS = [
 ];
 const AI_CLICHES = [
   '精神图腾', '精神内核', '浓墨重彩', '绿茵长河', '总而言之', '综上所述', '毋庸置疑',
-  '书写传奇', '书写了属于', '不可磨灭的印记', '令人动容', '不仅.+更是',
+  '书写传奇', '书写了属于', '不可磨灭的印记', '令人动容', '不仅.+更是', '质的飞跃', '深远的历史意义',
 ];
+const FUZZY_ATTRIBUTION = [
+  /多方(?:研究|资料|来源)表明/u,
+  /(?:许多|不少|很多)(?:球迷|人|学者)(?:认为|表示|指出)/u,
+  /(?:外界|人们)普遍认为/u,
+  /专家指出/u,
+];
+const CONTRAST_TICS = /(?:不是.{1,18}而是|与其说.{1,18}不如说|看似.{1,16}实则)/gu;
+const PREACHY_ENDINGS = /(?:这正是.{1,18}(?:底色|缩影|写照|魅力)|历史的车轮|在绿茵场上继续)/u;
 
 function measureCjkWidth(text = '') {
   let u = 0;
@@ -60,6 +69,8 @@ function validateDraft(doc) {
   let placeholderCount = 0;
   let headingCount = 0;
   let boldCount = 0;
+  let contrastTicCount = 0;
+  let notableCount = 0;
 
   blocks.forEach((b, i) => {
     const idx = `#${i + 1}`;
@@ -102,8 +113,19 @@ function validateDraft(doc) {
         const m = checkStr.match(new RegExp(kw, 'u'));
         if (m) warnings.push(`${idx} 疑似 AI 套话（${kw}）: "${m[0].slice(0, 36)}"`);
       }
+      for (const re of FUZZY_ATTRIBUTION) {
+        const m = checkStr.match(re);
+        if (m) warnings.push(`${idx} 模糊归因（建议写具体媒体/人物或删除）: "${m[0]}"`);
+      }
+      const pm = checkStr.match(PREACHY_ENDINGS);
+      if (pm) warnings.push(`${idx} 疑似段尾金句点题癖: "${pm[0]}"`);
+      contrastTicCount += (checkStr.match(CONTRAST_TICS) || []).length;
+      notableCount += (checkStr.match(/值得注意的是/gu) || []).length;
     }
   });
+
+  if (contrastTicCount >= 2) warnings.push(`伪对立句式偏密（共 ${contrastTicCount} 处“不是…而是/与其说…不如说/看似…实则”，建议全篇 <= 1 处）`);
+  if (notableCount >= 2) warnings.push(`高频出现「值得注意的是」（${notableCount} 处，建议删除多余过渡）`);
 
   if (blocks.length < 14) warnings.push(`总块数偏少（${blocks.length} 块，推荐 24~42 块）`);
   if (blocks.length > 48) warnings.push(`总块数偏多（${blocks.length} 块，推荐 24~42 块防维基堆砌）`);
@@ -137,9 +159,22 @@ async function cmdList(query = '') {
   }
 }
 
+async function runValidation(doc, checkImages = false) {
+  const report = validateDraft(doc);
+  if (checkImages) {
+    const imgRes = await checkDraftImages(doc);
+    report.stats.probedImages = imgRes.total;
+    report.stats.failedProbeImages = imgRes.failed.length;
+    for (const f of imgRes.failed) {
+      report.errors.push(`图片实测失败 ${f.slot} (${f.reason}): ${f.url}`);
+    }
+  }
+  return report;
+}
+
 async function cmdPush(file, args) {
   const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const report = validateDraft(doc);
+  const report = await runValidation(doc, args.includes('--check-images'));
   printReport(report);
   if (report.errors.length && !args.includes('--force')) {
     console.error('\n校验未通过，请修正以上错误后再推送（或使用 --force 强行推送）。');
@@ -171,11 +206,11 @@ function printReport({ errors, warnings, stats }) {
 const [, , cmd, target, ...rest] = process.argv;
 if (cmd === 'list') await cmdList(target || '');
 else if (cmd === 'validate' && target) {
-  const report = validateDraft(JSON.parse(fs.readFileSync(target, 'utf8')));
+  const report = await runValidation(JSON.parse(fs.readFileSync(target, 'utf8')), rest.includes('--check-images'));
   printReport(report);
   if (report.errors.length) process.exit(1);
 } else if (cmd === 'push' && target) await cmdPush(target, rest);
 else {
-  console.log('用法:\n  node scripts/push_draft.mjs list [关键词]\n  node scripts/push_draft.mjs validate <draft.json>\n  node scripts/push_draft.mjs push <draft.json> [--dry-run] [--allow-duplicate] [--force]');
+  console.log('用法:\n  node scripts/push_draft.mjs list [关键词]\n  node scripts/push_draft.mjs validate <draft.json> [--check-images]\n  node scripts/push_draft.mjs push <draft.json> [--check-images] [--dry-run] [--allow-duplicate] [--force]');
   process.exit(1);
 }

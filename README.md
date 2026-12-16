@@ -2,35 +2,37 @@
 
 **「看台手记」球迷组织深度档案写作与自动推送草稿 Skill**。
 
-遵循标准 Agent Skill 结构（`SKILL.md` + `references/` + `scripts/`），主跑在 Muse 上，同时可直接安装到 Antigravity / Claude Code 等支持 Agent Skills 规范的环境复用。
+遵循标准 Agent Skill 结构（`SKILL.md` + `references/` + `scripts/`），主跑在 Muse 上，同时可直接安装到 Antigravity / Claude Code / Codex 等支持 Agent Skills 规范的环境复用。
 
-## 核心能力
+## 核心设计亮点
 
-1. **查重与辅助选题**：先调后端只读清单接口确认已收录的球迷组织，避免写重，也支持根据现有档案查漏补缺。
-2. **强制五阶段去 AI 味流水线**：
-   - `Step 1` 多语种交叉调研与内部事实建档（保留硬核 Ultras 真实历史、立场与冲突，严禁脑补）；
-   - `Step 2` 去百科模板化立意与标题宽度控制（`球队+组织 —— 短定性语`，`<= 24` 汉字宽度）；
-   - `Step 3` 参照线上标杆成稿（`Çarşı` / `Green Brigade`）语感写初稿；
-   - `Step 4` 独立「毒舌编辑」审校重写，清理 AI 套话、资料源口癖与超长密闭段；
-   - `Step 5` 无水印配图筛选 + 本地校验脚本体检 + 推送后台隐藏草稿。
+1. **查重与辅助选题**：写作前先调后端只读清单接口确认已收录的球迷组织，避免写重，也支持结合现有档案推荐未覆盖的经典 Ultras。
+2. **强制产物驱动 6 步去 AI 味流水线**：
+   - `Step 1` 跨语种一手调研并落盘 `facts.md`（按「必写 6 项 + 选写 3 项」内容蓝图建档，保留硬核 Ultras 真实历史与立场，严禁脑补）；
+   - `Step 2` 去百科模板立意与标题宽度校验（`球队+组织 —— 短定性语`，`<= 24` 汉字宽度）；
+   - `Step 3` 参照线上标杆成稿（`Çarşı` / `Green Brigade`）产出 `draft.v1.json`；
+   - `Step 4` 独立「毒舌编辑」诊断 + 受控脱水重写产出 `draft.final.json`（融合 `Humanizer-zh` 与 `plainspoken-writing` 核心机制：清理 AI 套话、伪对立/段尾点题癖、英文翻译腔、模糊归因与资料源口癖，锁定事实与确定度）；
+   - `Step 5` 无水印配图筛选 + `push_draft.mjs validate --check-images` 真实图片连通性与分辨率预检；
+   - `Step 6` 推送后台隐藏草稿 + 输出含去味修改摘要和待补图关键词的简明回执。
 3. **安全草稿闭环**：
    - 推送固定落库为 `isVisible: false` 隐藏草稿，绝不自动发布；
-   - 同名隐藏草稿自动覆盖更新，**已上线成稿默认锁死拒绝覆盖（HTTP 409）**；
-   - 后端自动拦截水印图库域名并转存本地 `fanorgs/`，抓图失败或找不到干净图时自动落成显眼 `【待补配图】` 占位块。
+   - 同名隐藏草稿原地覆盖更新，**已上线成稿默认 `409` 锁死拒绝覆盖**；
+   - 后端二次兜底水印域名拦截、本地 `fanorgs/` 转存、中文排版规范化与 175 字长段切分。
 
 ## 目录结构
 
 ```text
 fan-org-writer/
-├── SKILL.md                        # 主入口与 5 阶段工作流
+├── SKILL.md                        # 主入口与产物驱动 6 步流水线
 ├── references/
+│   ├── content-blueprint.md        # 必写 6 项 + 选写 3 项内容覆盖蓝图（含国内组织指引）
 │   ├── style-guide.md              # 标杆提炼的「看台手记」特稿风格手册
 │   ├── golden-examples.md          # 标杆成稿拆解与反面案例对照
-│   ├── anti-ai-checklist.md        # 毒舌编辑去 AI 味与事实核对清单
+│   ├── anti-ai-checklist.md        # 毒舌编辑诊断与受控脱水清单（融合 Humanizer-zh / 白描）
 │   ├── image-sourcing.md           # Logo 与现场配图筛选规范及占位格式
 │   └── api-contract.md             # 后端 Webhook 契约与 curl 兜底示例
 └── scripts/
-    └── push_draft.mjs              # 零依赖 Node 校验与推送脚本
+    └── push_draft.mjs              # 零依赖 Node 校验（含实测探图）与推送 CLI
 ```
 
 ## 安装与配置
@@ -44,8 +46,6 @@ export FAN_ORG_WEBHOOK_TOKEN="你的_WEBHOOK_TOKEN"
 
 ### 2. 安装到 Muse / 本地 Agent
 
-将本仓库克隆或软链到你的 Agent 技能目录即可，例如：
-
 ```bash
 git clone https://github.com/w4n63r/fan-org-writer.git ~/.agents/skills/fan-org-writer
 ```
@@ -56,16 +56,15 @@ git clone https://github.com/w4n63r/fan-org-writer.git ~/.agents/skills/fan-org-
 # 查看后台已收录球迷组织（已上线 + 草稿）
 node scripts/push_draft.mjs list
 
-# 校验本地草稿 JSON（检查块类型、标题宽度、水印域名、AI套话与百科口癖）
-node scripts/push_draft.mjs validate draft.json
+# 仅做文本/结构/AI句式/水印域名校验
+node scripts/push_draft.mjs validate draft.final.json
 
-# 仅预检不入库
-node scripts/push_draft.mjs push draft.json --dry-run
+# 额外实测所有外链图片的连通性、MIME 类型与像素分辨率（推荐推送前必跑）
+node scripts/push_draft.mjs validate draft.final.json --check-images
+
+# 仅服务端预检不入库
+node scripts/push_draft.mjs push draft.final.json --dry-run
 
 # 正式推送为后台隐藏草稿
-node scripts/push_draft.mjs push draft.json
+node scripts/push_draft.mjs push draft.final.json
 ```
-
-## 持续迭代建议
-
-每当你对后台草稿做完人工精修后，可以把“这次顺手删掉的 AI 表达”或“新满意的一篇标杆片段”补充回 `references/anti-ai-checklist.md` 或 `references/golden-examples.md`，Skill 的成稿质量会越跑越贴近你的手感。
