@@ -36,15 +36,15 @@ description: >-
 2. **跨语种一手调研**：对照 [references/content-blueprint.md](./references/content-blueprint.md) 的「必写 6 项 + 选写 3 项」，检索英/母语维基、主流外媒深描（The Guardian / VICE / Copa90 / These Football Times 等）或国内权威体育史料。
 3. **落盘事实档案 `tmp/<slug>.facts.md`**：记录至少 5 条带真实 URL 的关键事实、成立背景、看台区、1～2 条核心口号/横幅原文及翻译、政治/冲突原貌与近年现状；明确标注不确定信息的限定词（如“约”“据报道”），**严禁把俱乐部史当球迷组织史**。
 
-### Step 2 · 去模板化立意、标题与配图点策划
-阅读 [references/style-guide.md](./references/style-guide.md)，敲定：
+### Step 2 · 去模板化立意、标题与杂志排版策划
+阅读 [references/style-guide.md](./references/style-guide.md) 与 [references/magazine-layout.md](./references/magazine-layout.md)，敲定：
 - **字段规则**：海外组织 `name` 填外文原名（如 `Çarşı`）、`enName` 填简洁中文译名（如 `恰尔希`）；国内组织 `name` 填中文名，`enName` 填英文名或留空。
 - **标题公式**：`articleTitle` 按 `[球队简称][组织名] —— [4～9字核心定性]` 拟定，等效宽度 **`<= 24` 汉字**。
-- **叙事主线**：按该组织灵魂定流畅时间/事件弧（禁“起源/文化/组织运作/争议/结尾”套壳），规划 24～42 块与 4～6 处配图呼吸点。
+- **杂志视觉编排**：按组织灵魂定 **2～4 个具象叙事幕**（禁“起源/文化/组织运作/争议/结尾”套壳），在文首配 1 张 `profile_card` 组织档案卡，按需穿插 1～2 张 `pull` 看台宣言引语、0～1 条 `stat_strip` 硬数字条、0～1 条 `timeline` 极简年表、0～2 张 `aside` 背景注以及 4～6 处现场图，严格遵守**防卡片粘连铁律**。
 
 ### Step 3 · 对标范文写初稿 → 产出 `tmp/<slug>.draft.v1.json`
 1. 阅读 [references/golden-examples.md](./references/golden-examples.md)，按平实纪实语感起草 `tmp/<slug>.draft.v1.json`。
-2. `contentBlocks` **仅允许 6 种渲染块**：`paragraph / image / gallery / quote / heading / divider`（严禁 `callout`）；首选 **0 小标题流畅特稿体**，长文确需转场最多 2～3 个具象短标题。
+2. 合理运用 10 种杂志渲染块（`profile_card / heading / paragraph / quote / stat_strip / timeline / aside / image / gallery / divider`），把 **75% 以上篇幅留给干净正文与纪实图**，总块数控制在 24～44 块。
 
 ### Step 4 · 「毒舌编辑」诊断与受控脱水重写 → 产出 `tmp/<slug>.draft.final.json`
 阅读 [references/anti-ai-checklist.md](./references/anti-ai-checklist.md)，强制切换审稿角色：

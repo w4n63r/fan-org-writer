@@ -2,7 +2,10 @@
 import fs from 'node:fs';
 import { checkDraftImages } from './image_probe.mjs';
 
-const ALLOWED_TYPES = new Set(['heading', 'paragraph', 'quote', 'image', 'gallery', 'divider']);
+const ALLOWED_TYPES = new Set([
+  'heading', 'paragraph', 'quote', 'profile_card', 'stat_strip', 'timeline', 'aside', 'image', 'gallery', 'divider',
+]);
+const SPECIAL_CARD_TYPES = new Set(['profile_card', 'stat_strip', 'timeline', 'aside']);
 const WATERMARKED_HOSTS = [
   'gettyimages.', 'alamy.', 'shutterstock.', 'istockphoto.', 'dreamstime.', '123rf.',
   'depositphotos.', 'visualchina.', 'vcg.com', 'quanjing.com', 'veer.com', 'agefotostock.',
@@ -71,15 +74,41 @@ function validateDraft(doc) {
   let boldCount = 0;
   let contrastTicCount = 0;
   let notableCount = 0;
+  const cardCounts = { profile_card: 0, stat_strip: 0, timeline: 0, aside: 0, pull: 0 };
+  let prevWasSpecial = false;
 
   blocks.forEach((b, i) => {
     const idx = `#${i + 1}`;
     if (!b || !ALLOWED_TYPES.has(b.type)) {
-      errors.push(`${idx} 不支持的块类型 "${b?.type}"（仅允许 heading/paragraph/quote/image/gallery/divider）`);
+      errors.push(`${idx} 不支持的块类型 "${b?.type}"`);
       return;
     }
+    const isSpecial = SPECIAL_CARD_TYPES.has(b.type) || (b.type === 'quote' && b.variant === 'pull');
+    if (isSpecial && prevWasSpecial) {
+      warnings.push(`${idx} 与上一块连续出现特殊视觉卡片，建议中间至少穿插 1 段正文防止卡片摞卡片`);
+    }
+    prevWasSpecial = isSpecial;
+
     const txt = String(b.text || '').trim();
     const cap = String(b.caption || '').trim();
+    if (b.type === 'profile_card') {
+      cardCounts.profile_card++;
+      if (!Array.isArray(b.items) || !b.items.length) errors.push(`${idx} profile_card 缺少 items`);
+    }
+    if (b.type === 'stat_strip') {
+      cardCounts.stat_strip++;
+      const n = Array.isArray(b.items) ? b.items.length : 0;
+      if (n < 2 || n > 3) errors.push(`${idx} stat_strip 必须包含 2~3 个指标（当前 ${n} 个）`);
+    }
+    if (b.type === 'timeline') {
+      cardCounts.timeline++;
+      if (!Array.isArray(b.items) || b.items.length < 2) errors.push(`${idx} timeline 至少需要 2 个时间节点`);
+    }
+    if (b.type === 'aside') {
+      cardCounts.aside++;
+      if (!txt) errors.push(`${idx} aside 背景注缺少 text`);
+    }
+    if (b.type === 'quote' && b.variant === 'pull') cardCounts.pull++;
     if (b.type === 'heading') {
       headingCount++;
       if (BANNED_HEADINGS.has(txt)) errors.push(`${idx} 禁用机械百科小标题「${txt}」`);
@@ -127,13 +156,18 @@ function validateDraft(doc) {
   if (contrastTicCount >= 2) warnings.push(`伪对立句式偏密（共 ${contrastTicCount} 处“不是…而是/与其说…不如说/看似…实则”，建议全篇 <= 1 处）`);
   if (notableCount >= 2) warnings.push(`高频出现「值得注意的是」（${notableCount} 处，建议删除多余过渡）`);
 
-  if (blocks.length < 14) warnings.push(`总块数偏少（${blocks.length} 块，推荐 24~42 块）`);
-  if (blocks.length > 48) warnings.push(`总块数偏多（${blocks.length} 块，推荐 24~42 块防维基堆砌）`);
-  if (headingCount > 4) warnings.push(`小标题偏多（${headingCount} 个，标杆偏好 0~3 个流畅特稿体）`);
+  if (blocks.length < 14) warnings.push(`总块数偏少（${blocks.length} 块，推荐 24~44 块）`);
+  if (blocks.length > 50) warnings.push(`总块数偏多（${blocks.length} 块，推荐 24~44 块防维基堆砌）`);
+  if (headingCount > 4) warnings.push(`章节标题偏多（${headingCount} 个，建议 0~4 个叙事幕）`);
+  if (cardCounts.profile_card > 1) warnings.push(`组织档案卡偏多（${cardCounts.profile_card} 个，建议固定 1 个放文首）`);
+  if (cardCounts.stat_strip > 1) warnings.push(`关键数据条偏多（${cardCounts.stat_strip} 个，全篇最多 1 个防花哨）`);
+  if (cardCounts.timeline > 1) warnings.push(`时间轴偏多（${cardCounts.timeline} 个，全篇最多 1 个）`);
+  if (cardCounts.aside > 2) warnings.push(`背景注卡片偏多（${cardCounts.aside} 个，建议 <= 2 个）`);
+  if (cardCounts.pull > 2) warnings.push(`看台宣言大引语偏多（${cardCounts.pull} 个，建议 1~2 个）`);
   if (boldCount > 6) warnings.push(`加粗偏密（${boldCount} 处，建议 <= 5 处保持阅读克制）`);
   if (!Array.isArray(doc.sources) || !doc.sources.length) warnings.push('未附带 sources 事实出处 URL 列表');
 
-  return { errors, warnings, stats: { blocks: blocks.length, textChars, imageCount, placeholderCount, headingCount, headlineWidth: measureCjkWidth(title) } };
+  return { errors, warnings, stats: { blocks: blocks.length, textChars, imageCount, placeholderCount, headingCount, cards: cardCounts, headlineWidth: measureCjkWidth(title) } };
 }
 
 function getEnvConfig() {
@@ -172,8 +206,12 @@ async function runValidation(doc, checkImages = false) {
   return report;
 }
 
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+}
+
 async function cmdPush(file, args) {
-  const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const doc = readJson(file);
   const report = await runValidation(doc, args.includes('--check-images'));
   printReport(report);
   if (report.errors.length && !args.includes('--force')) {
@@ -206,7 +244,7 @@ function printReport({ errors, warnings, stats }) {
 const [, , cmd, target, ...rest] = process.argv;
 if (cmd === 'list') await cmdList(target || '');
 else if (cmd === 'validate' && target) {
-  const report = await runValidation(JSON.parse(fs.readFileSync(target, 'utf8')), rest.includes('--check-images'));
+  const report = await runValidation(readJson(target), rest.includes('--check-images'));
   printReport(report);
   if (report.errors.length) process.exit(1);
 } else if (cmd === 'push' && target) await cmdPush(target, rest);
