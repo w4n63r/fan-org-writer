@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import { checkDraftImages } from './image_probe.mjs';
 
 const ALLOWED_TYPES = new Set([
-  'heading', 'paragraph', 'quote', 'stat_strip', 'timeline', 'aside', 'image', 'gallery', 'divider',
+  'heading', 'paragraph', 'quote', 'timeline', 'aside', 'image', 'gallery', 'divider',
 ]);
-const SPECIAL_CARD_TYPES = new Set(['stat_strip', 'timeline', 'aside']);
+const SPECIAL_CARD_TYPES = new Set(['timeline', 'aside']);
 const WATERMARKED_HOSTS = [
   'gettyimages.', 'alamy.', 'shutterstock.', 'istockphoto.', 'dreamstime.', '123rf.',
   'depositphotos.', 'visualchina.', 'vcg.com', 'quanjing.com', 'veer.com', 'agefotostock.',
@@ -75,7 +75,7 @@ function validateDraft(doc) {
   let boldCount = 0;
   let contrastTicCount = 0;
   let notableCount = 0;
-  const cardCounts = { stat_strip: 0, timeline: 0, aside: 0, pull: 0 };
+  const cardCounts = { timeline: 0, aside: 0, pull: 0 };
   let prevWasSpecial = false;
   const coverKey = String(doc.coverUrl || doc.coverPath || '').trim();
   const seenMedia = new Set();
@@ -104,11 +104,6 @@ function validateDraft(doc) {
       chapterParas = 0;
     }
     if (b.type === 'paragraph') chapterParas++;
-    if (b.type === 'stat_strip') {
-      cardCounts.stat_strip++;
-      const n = Array.isArray(b.items) ? b.items.length : 0;
-      if (n < 2 || n > 3) errors.push(`${idx} stat_strip 必须包含 2~3 个指标（当前 ${n} 个）`);
-    }
     if (b.type === 'timeline') {
       cardCounts.timeline++;
       if (!Array.isArray(b.items) || b.items.length < 2) errors.push(`${idx} timeline 至少需要 2 个时间节点`);
@@ -185,7 +180,6 @@ function validateDraft(doc) {
   if (blocks.length < 14) warnings.push(`总块数偏少（${blocks.length} 块，推荐 24~44 块）`);
   if (blocks.length > 50) warnings.push(`总块数偏多（${blocks.length} 块，推荐 24~44 块防维基堆砌）`);
   if (headingCount > 4) warnings.push(`章节标题偏多（${headingCount} 个，建议 0~4 个叙事幕）`);
-  if (cardCounts.stat_strip > 1) warnings.push(`关键数据条偏多（${cardCounts.stat_strip} 个，全篇最多 1 个防花哨）`);
   if (cardCounts.timeline > 1) warnings.push(`时间轴偏多（${cardCounts.timeline} 个，全篇最多 1 个）`);
   if (cardCounts.aside > 2) warnings.push(`背景注卡片偏多（${cardCounts.aside} 个，建议 <= 2 个）`);
   if (cardCounts.pull > 2) warnings.push(`看台宣言大引语偏多（${cardCounts.pull} 个，建议 1~2 个）`);
