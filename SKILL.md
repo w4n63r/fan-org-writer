@@ -39,24 +39,26 @@ description: >-
 ### Step 2 · 去模板化立意、标题与杂志排版策划
 阅读 [references/style-guide.md](./references/style-guide.md) 与 [references/magazine-layout.md](./references/magazine-layout.md)，敲定：
 - **字段规则**：海外组织 `name` 填外文原名（如 `Çarşı`）、`enName` 填简洁中文译名（如 `恰尔希`）；国内组织 `name` 填中文名，`enName` 填英文名或留空。
-- **标题公式**：`articleTitle` 按 `[球队简称][组织名] —— [4～9字核心定性]` 拟定，等效宽度 **`<= 24` 汉字**。
-- **杂志视觉编排**：按组织灵魂定 **2～4 个具象叙事幕**（禁“起源/文化/组织运作/争议/结尾”套壳），在文首配 1 张 `profile_card` 组织档案卡，按需穿插 1～2 张 `pull` 看台宣言引语、0～1 条 `stat_strip` 硬数字条、0～1 条 `timeline` 极简年表、0～2 张 `aside` 背景注以及 4～6 处现场图，严格遵守**防卡片粘连铁律**。
+- **标题公式**：`articleTitle` 按 `[球队简称][组织名] —— [4～9字完整独立定性]` 拟定，等效宽度 **`<= 24` 汉字**；**严禁从长口号截半句话当副标题**。
+- **杂志视觉编排**：按组织灵魂定 **2～4 个具象叙事幕**（禁“起源/文化/组织运作/争议/结尾”套壳；章节名必须概括下方正文，单章正文不超 10 段防尾章大杂烩），在文首配 1 张 `profile_card` 组织档案卡，按需穿插 1～2 张 `pull` 看台宣言引语、0～1 条 `stat_strip` 硬数字条、0～1 条 `timeline` 极简年表、0～2 张 `aside` 背景注，并列出本文 **5～9 个最具画面感的事件/场景配图清单**，严格遵守**防卡片粘连铁律**。
 
 ### Step 3 · 对标范文写初稿 → 产出 `tmp/<slug>.draft.v1.json`
 1. 阅读 [references/golden-examples.md](./references/golden-examples.md)，按平实纪实语感起草 `tmp/<slug>.draft.v1.json`。
-2. 合理运用 10 种杂志渲染块（`profile_card / heading / paragraph / quote / stat_strip / timeline / aside / image / gallery / divider`），把 **75% 以上篇幅留给干净正文与纪实图**，总块数控制在 24～44 块。
+2. 合理运用 10 种杂志渲染块（`profile_card / heading / paragraph / quote / stat_strip / timeline / aside / image / gallery / divider`），把 **75% 以上篇幅留给干净正文与纪实图**，总块数控制在 24～46 块；全文统一中文弯引号 `“”`（禁 `「」`），首次出现的外文核心人名给中文音译与身份。
 
 ### Step 4 · 「毒舌编辑」诊断与受控脱水重写 → 产出 `tmp/<slug>.draft.final.json`
 阅读 [references/anti-ai-checklist.md](./references/anti-ai-checklist.md)，强制切换审稿角色：
-1. **先诊断**：找出 `draft.v1.json` 中最明显的 **3～5 处病灶**（AI 套话、伪对立/三连排比/段尾金句点题癖、英文翻译腔与长定语、模糊归因、资料源口癖、>175 字长段或译名漂移）。
+1. **先诊断**：找出 `draft.v1.json` 中最明显的 **3～5 处病灶**（AI 套话、伪对立/三连排比/段尾金句点题癖、英文翻译腔与长定语、模糊归因、“英文资料另有说法”等调研口癖、防错备注句泄漏、章节错位或尾章大杂烩、>175 字长段或译名漂移）。
 2. **受控脱水重写**：遵循“只做减法、锁定事实与确定度、保留硬核 Ultras 真实立场与冲突”原则逐段改写，输出 `tmp/<slug>.draft.final.json`（仅对明显触碰微信底线的直白仇恨口号做克制转述）。
 
-### Step 5 · 无水印搜图与真实可用性硬校验
-1. 按 [references/image-sourcing.md](./references/image-sourcing.md) 搜集高清无水印 Logo 与 4～6 张现场图，写好新闻纪实图注（严禁出现“维基百科配图”）。
+### Step 5 · 「一事件一查询」真实配图核验与硬校验
+1. 严格按 [references/image-sourcing.md](./references/image-sourcing.md) 执行：
+   - **`coverUrl` 必须是纯组织徽标/Logo**，严禁拿现场照充数、严禁与正文图重复；找不到干净 Logo 宁可留空并在回执提示补传。
+   - **逐事件定向搜图**：针对文中每一个重点事件/名场面（经典 Tifo、关键横幅、德比/街头行动、球场全景），单独用「年份 + 球队/组织 + 事件英文/母语关键词」检索高清无水印原图，执行**真实性三核对**（年份/对手一致、画面与紧邻段落一致、无水印）。
+   - **绝不拿无关老图顶替新事件**：某个名场面确实找不到可直连的无水印原图时，直接在其正下方放精准的 `【待补配图】` 占位块（附英文/母语搜图词）。
 2. 运行 **`node ./scripts/push_draft.mjs validate tmp/<slug>.draft.final.json --check-images`**：
-   - 有硬错误（禁用小标题、资料源口癖、水印域名、非法块）必须改稿；
-   - 若某张外链图实测 403/404/非图片/分辨率过低，**优先当场换找另一张干净高清图**；实在找不到干净图则改为显眼占位块：
-     `{"type":"quote","text":"【待补配图】具体场景与画面描述（建议搜索词：xxx）"}`
+   - 有硬错误（封面撞正文图、正文重图、禁用小标题、资料源口癖、水印域名、非法块）必须先修再推；
+   - 若某张外链图实测 403/404/非图片/分辨率过低，**优先当场换找同一事件的另一张干净高清图**，仍无干净源再改为 `【待补配图】` 占位块。
 
 ### Step 6 · 推送隐藏草稿与输出编辑回执
 1. 运行 `node ./scripts/push_draft.mjs push tmp/<slug>.draft.final.json`（无 Node 环境按 `api-contract.md` 用 `curl` 推送），强制落库为 `isVisible: false`。

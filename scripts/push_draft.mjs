@@ -18,6 +18,7 @@ const BANNED_HEADINGS = new Set([
 const SOURCE_LEAKS = [
   /维基百科(?:列出|配图|显示|记述)/u,
   /按.{1,18}词条的?记述/u,
+  /(?:英文|外文|中文)资料(?:另有说法|显示|称|记载)/u,
   /这里只写.{1,20}不写成定论/u,
   /[（(]\s*(?:维基百科配图|图源网络|图片来源)/u,
 ];
@@ -76,6 +77,12 @@ function validateDraft(doc) {
   let notableCount = 0;
   const cardCounts = { profile_card: 0, stat_strip: 0, timeline: 0, aside: 0, pull: 0 };
   let prevWasSpecial = false;
+  const coverKey = String(doc.coverUrl || doc.coverPath || '').trim();
+  const seenMedia = new Set();
+  let cornerQuoteCount = 0;
+  let chapterParas = 0;
+  let currentChapter = '开篇';
+  const overloadedChapters = [];
 
   blocks.forEach((b, i) => {
     const idx = `#${i + 1}`;
@@ -91,6 +98,12 @@ function validateDraft(doc) {
 
     const txt = String(b.text || '').trim();
     const cap = String(b.caption || '').trim();
+    if (b.type === 'heading' && b.level !== 3) {
+      if (chapterParas > 10) overloadedChapters.push(`「${currentChapter}」(${chapterParas}段)`);
+      currentChapter = txt || idx;
+      chapterParas = 0;
+    }
+    if (b.type === 'paragraph') chapterParas++;
     if (b.type === 'profile_card') {
       cardCounts.profile_card++;
       if (!Array.isArray(b.items) || !b.items.length) errors.push(`${idx} profile_card 缺少 items`);
@@ -121,15 +134,28 @@ function validateDraft(doc) {
     if (b.type === 'quote' && txt.includes('【待补配图】')) placeholderCount++;
     if (b.type === 'image') {
       imageCount++;
+      const mKey = String(b.url || b.relPath || '').trim();
       if (b.url && isWatermarked(b.url)) errors.push(`${idx} 图片命中水印图库域名: ${b.url}`);
+      if (mKey && coverKey && mKey === coverKey) errors.push(`${idx} 正文配图与封面 Logo 重复，封面必须用纯徽标或留空`);
+      if (mKey) {
+        if (seenMedia.has(mKey)) errors.push(`${idx} 正文出现重复图片: ${mKey}`);
+        seenMedia.add(mKey);
+      }
     }
     if (b.type === 'gallery' && Array.isArray(b.images)) {
       imageCount += b.images.length;
       for (const im of b.images) {
+        const mKey = String(im?.url || im?.relPath || '').trim();
         if (im?.url && isWatermarked(im.url)) errors.push(`${idx} 画廊图命中水印域名: ${im.url}`);
+        if (mKey && coverKey && mKey === coverKey) errors.push(`${idx} 画廊图与封面 Logo 重复`);
+        if (mKey) {
+          if (seenMedia.has(mKey)) errors.push(`${idx} 画廊出现重复图片: ${mKey}`);
+          seenMedia.add(mKey);
+        }
       }
     }
     for (const checkStr of [txt, cap].filter(Boolean)) {
+      cornerQuoteCount += (checkStr.match(/[「」]/g) || []).length;
       const hitLeaks = new Set();
       for (const re of SOURCE_LEAKS) {
         const m = checkStr.match(re);
@@ -153,6 +179,10 @@ function validateDraft(doc) {
     }
   });
 
+  if (headingCount > 0 && chapterParas > 10) overloadedChapters.push(`「${currentChapter}」(${chapterParas}段)`);
+  if (headingCount > 0 && overloadedChapters.length) warnings.push(`单章正文段数过多，易成大杂烩：${overloadedChapters.join('、')}（建议单章 <= 10 段）`);
+  if (cornerQuoteCount > 0) warnings.push(`检测到 ${cornerQuoteCount} 个直角引号「」，全站规范请统一改为中文弯引号“”`);
+  if (blocks.length >= 24 && imageCount + placeholderCount < 5) warnings.push(`长文配图偏少（图+占位共 ${imageCount + placeholderCount} 处，建议为关键事件定向补齐至 5~9 处）`);
   if (contrastTicCount >= 2) warnings.push(`伪对立句式偏密（共 ${contrastTicCount} 处“不是…而是/与其说…不如说/看似…实则”，建议全篇 <= 1 处）`);
   if (notableCount >= 2) warnings.push(`高频出现「值得注意的是」（${notableCount} 处，建议删除多余过渡）`);
 
