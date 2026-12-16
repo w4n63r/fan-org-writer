@@ -1,0 +1,181 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+
+const ALLOWED_TYPES = new Set(['heading', 'paragraph', 'quote', 'image', 'gallery', 'divider']);
+const WATERMARKED_HOSTS = [
+  'gettyimages.', 'alamy.', 'shutterstock.', 'istockphoto.', 'dreamstime.', '123rf.',
+  'depositphotos.', 'visualchina.', 'vcg.com', 'quanjing.com', 'veer.com', 'agefotostock.',
+  'imago-images.', 'rexfeatures.', 'corbisimages.',
+];
+const BANNED_HEADINGS = new Set([
+  '简介', '组织简介', '起源', '起源与发展', '发展历程', '文化', '文化特色', '看台文化',
+  '组织架构', '组织运作模式', '标志性事件', '争议', '争议与冲突', '影响', '影响力', '结语', '结尾', '总结',
+]);
+const SOURCE_LEAKS = [
+  /维基百科(?:列出|配图|显示|记述)/u,
+  /按.{1,18}词条的?记述/u,
+  /这里只写.{1,20}不写成定论/u,
+  /[（(]\s*(?:维基百科配图|图源网络|图片来源)/u,
+];
+const AI_CLICHES = [
+  '精神图腾', '精神内核', '浓墨重彩', '绿茵长河', '总而言之', '综上所述', '毋庸置疑',
+  '书写传奇', '书写了属于', '不可磨灭的印记', '令人动容', '不仅.+更是',
+];
+
+function measureCjkWidth(text = '') {
+  let u = 0;
+  for (const ch of String(text || '').trim()) u += /[\u0000-\u00ff]/.test(ch) ? 0.55 : 1;
+  return Math.round(u * 10) / 10;
+}
+
+function isWatermarked(url = '') {
+  try {
+    const h = new URL(url).hostname.toLowerCase();
+    return WATERMARKED_HOSTS.some((bad) => h === bad || h.endsWith(`.${bad}`) || h.includes(bad));
+  } catch { return false; }
+}
+
+function validateDraft(doc) {
+  const errors = [];
+  const warnings = [];
+  if (!doc || typeof doc !== 'object') return { errors: ['JSON 根节点必须是对象'], warnings, stats: {} };
+
+  const name = String(doc.name || '').trim();
+  const enName = String(doc.enName || '').trim();
+  const title = String(doc.articleTitle || '').trim();
+  if (!name && !enName) errors.push('缺少 name / enName');
+  if (!title) warnings.push('缺少 articleTitle（建议：球队+组织 —— 4~9字定性语）');
+  else {
+    const w = measureCjkWidth(title);
+    if (w > 24) warnings.push(`articleTitle 等效宽度 ${w} > 24，详情页可能单行截断`);
+    if (!/[—–：:-]/.test(title)) warnings.push('articleTitle 建议包含 ` —— ` 以适配小程序双行卡片拆分');
+  }
+  if (doc.coverUrl && isWatermarked(doc.coverUrl)) errors.push(`coverUrl 命中水印图库域名: ${doc.coverUrl}`);
+
+  const blocks = Array.isArray(doc.contentBlocks) ? doc.contentBlocks : [];
+  if (!blocks.length) errors.push('contentBlocks 不能为空');
+
+  let textChars = 0;
+  let imageCount = 0;
+  let placeholderCount = 0;
+  let headingCount = 0;
+  let boldCount = 0;
+
+  blocks.forEach((b, i) => {
+    const idx = `#${i + 1}`;
+    if (!b || !ALLOWED_TYPES.has(b.type)) {
+      errors.push(`${idx} 不支持的块类型 "${b?.type}"（仅允许 heading/paragraph/quote/image/gallery/divider）`);
+      return;
+    }
+    const txt = String(b.text || '').trim();
+    const cap = String(b.caption || '').trim();
+    if (b.type === 'heading') {
+      headingCount++;
+      if (BANNED_HEADINGS.has(txt)) errors.push(`${idx} 禁用机械百科小标题「${txt}」`);
+    }
+    if (b.type === 'paragraph') {
+      textChars += txt.length;
+      if (txt.length > 210) warnings.push(`${idx} 段落偏长（${txt.length} 字，建议 <= 175 字）`);
+      boldCount += (txt.match(/\*\*[^*]+\*\*/g) || []).length;
+    }
+    if (b.type === 'quote' && txt.includes('【待补配图】')) placeholderCount++;
+    if (b.type === 'image') {
+      imageCount++;
+      if (b.url && isWatermarked(b.url)) errors.push(`${idx} 图片命中水印图库域名: ${b.url}`);
+    }
+    if (b.type === 'gallery' && Array.isArray(b.images)) {
+      imageCount += b.images.length;
+      for (const im of b.images) {
+        if (im?.url && isWatermarked(im.url)) errors.push(`${idx} 画廊图命中水印域名: ${im.url}`);
+      }
+    }
+    for (const checkStr of [txt, cap].filter(Boolean)) {
+      const hitLeaks = new Set();
+      for (const re of SOURCE_LEAKS) {
+        const m = checkStr.match(re);
+        if (m && !hitLeaks.has(m[0])) {
+          hitLeaks.add(m[0]);
+          errors.push(`${idx} 泄露资料源口癖: "${m[0]}"`);
+        }
+      }
+      for (const kw of AI_CLICHES) {
+        const m = checkStr.match(new RegExp(kw, 'u'));
+        if (m) warnings.push(`${idx} 疑似 AI 套话（${kw}）: "${m[0].slice(0, 36)}"`);
+      }
+    }
+  });
+
+  if (blocks.length < 14) warnings.push(`总块数偏少（${blocks.length} 块，推荐 24~42 块）`);
+  if (blocks.length > 48) warnings.push(`总块数偏多（${blocks.length} 块，推荐 24~42 块防维基堆砌）`);
+  if (headingCount > 4) warnings.push(`小标题偏多（${headingCount} 个，标杆偏好 0~3 个流畅特稿体）`);
+  if (boldCount > 6) warnings.push(`加粗偏密（${boldCount} 处，建议 <= 5 处保持阅读克制）`);
+  if (!Array.isArray(doc.sources) || !doc.sources.length) warnings.push('未附带 sources 事实出处 URL 列表');
+
+  return { errors, warnings, stats: { blocks: blocks.length, textChars, imageCount, placeholderCount, headingCount, headlineWidth: measureCjkWidth(title) } };
+}
+
+function getEnvConfig() {
+  const base = (process.env.FAN_ORG_API_BASE || '').replace(/\/+$/, '');
+  const token = (process.env.FAN_ORG_WEBHOOK_TOKEN || '').trim();
+  if (!base || !token) {
+    console.error('缺少环境变量 FAN_ORG_API_BASE 或 FAN_ORG_WEBHOOK_TOKEN');
+    process.exit(2);
+  }
+  return { base, token };
+}
+
+async function cmdList(query = '') {
+  const { base, token } = getEnvConfig();
+  const url = `${base}/api/fan-orgs/webhook/list${query ? `?q=${encodeURIComponent(query)}` : ''}`;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  const json = await res.json();
+  if (!res.ok) { console.error('请求失败:', res.status, json?.message || json); process.exit(1); }
+  const items = json?.data?.items || [];
+  console.log(`共 ${items.length} 条记录：`);
+  for (const it of items) {
+    console.log(`- #${it.id} [${it.isVisible ? '已上线' : '草稿'}] ${it.name}${it.enName ? ` (${it.enName})` : ''} | ${it.teamName || '-'} | ${it.blockCount}块 | ${it.articleTitle || '-'}`);
+  }
+}
+
+async function cmdPush(file, args) {
+  const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const report = validateDraft(doc);
+  printReport(report);
+  if (report.errors.length && !args.includes('--force')) {
+    console.error('\n校验未通过，请修正以上错误后再推送（或使用 --force 强行推送）。');
+    process.exit(1);
+  }
+  const { base, token } = getEnvConfig();
+  const payload = {
+    ...doc,
+    dryRun: args.includes('--dry-run') || doc.dryRun === true,
+    allowDuplicateDraft: args.includes('--allow-duplicate') || doc.allowDuplicateDraft === true,
+  };
+  const res = await fetch(`${base}/api/fan-orgs/webhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => ({}));
+  console.log('\n服务端响应:', JSON.stringify(json, null, 2));
+  if (!res.ok) process.exit(1);
+}
+
+function printReport({ errors, warnings, stats }) {
+  console.log('校验摘要:', JSON.stringify(stats));
+  if (errors.length) console.log('硬错误:\n' + errors.map((e) => `  [ERR] ${e}`).join('\n'));
+  if (warnings.length) console.log('优化建议:\n' + warnings.map((w) => `  [WARN] ${w}`).join('\n'));
+  if (!errors.length && !warnings.length) console.log('全部检查通过！');
+}
+
+const [, , cmd, target, ...rest] = process.argv;
+if (cmd === 'list') await cmdList(target || '');
+else if (cmd === 'validate' && target) {
+  const report = validateDraft(JSON.parse(fs.readFileSync(target, 'utf8')));
+  printReport(report);
+  if (report.errors.length) process.exit(1);
+} else if (cmd === 'push' && target) await cmdPush(target, rest);
+else {
+  console.log('用法:\n  node scripts/push_draft.mjs list [关键词]\n  node scripts/push_draft.mjs validate <draft.json>\n  node scripts/push_draft.mjs push <draft.json> [--dry-run] [--allow-duplicate] [--force]');
+  process.exit(1);
+}
